@@ -1,0 +1,20 @@
+# 构建产物
+out/
+build/
+*.apk
+*.class
+*.dex
+
+# 签名密钥（切勿上传）
+webgo.keystore
+*.keystore
+
+# qemu sysroot 构建依赖（大二进制，仅本地构建用）
+libs/
+*.deb
+*.xz
+
+# 杂项
+.DS_Store
+Thumbs.db
+*.log
