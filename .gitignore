@@ -18,3 +18,8 @@ libs/
 .DS_Store
 Thumbs.db
 *.log
+
+# 本地凭据（切勿上传）
+.secrets/
+*.token
+gh_token
