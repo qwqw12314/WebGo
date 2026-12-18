@@ -10,6 +10,14 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.AccelerateInterpolator;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.Animation;
+import android.view.animation.AnimationSet;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.ScaleAnimation;
+import android.view.animation.OvershootInterpolator;
+import android.view.animation.TranslateAnimation;
 import android.webkit.DownloadListener;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
@@ -37,6 +45,8 @@ public class MainActivity extends Activity {
     private int engineIdx;
 
     private FrameLayout webContainer;
+    private FrameLayout menuGrid;
+    private LinearLayout menuPanel;
     private EditText urlBar;
     private LinearLayout chipRow;
     private ScrollView homeView;
@@ -136,7 +146,13 @@ public class MainActivity extends Activity {
         root.addView(webContainer, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        setContentView(root);
+        menuGrid = buildMenuGrid();
+        FrameLayout rootFrame = new FrameLayout(this);
+        rootFrame.addView(root, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        rootFrame.addView(menuGrid, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(rootFrame);
         urlBar.setOnEditorActionListener(new android.widget.TextView.OnEditorActionListener() {
             @Override public boolean onEditorAction(android.widget.TextView v, int a, android.view.KeyEvent e) {
                 loadFromBar();
@@ -255,6 +271,10 @@ public class MainActivity extends Activity {
                 Browser.CHIP_FILL, Browser.CHIP_FILL, Browser.GLASS_STROKE, Browser.dp(this, 1));
         int p = Browser.dp(this, 8);
         t.setPadding(p, p, p, p);
+        View topLine = new View(this);
+        topLine.setBackgroundColor(0x55FFFFFF);
+        t.addView(topLine, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Browser.dp(this, 2)));
         TextView e = new TextView(this);
         e.setText(emoji);
         e.setTextSize(26f);
@@ -490,43 +510,168 @@ public class MainActivity extends Activity {
     }
 
     // ---------- 菜单 ----------
+    // ---------- 菜单（磁贴网格）----------
+    private FrameLayout buildMenuGrid() {
+        FrameLayout grid = new FrameLayout(this);
+        grid.setBackgroundColor(0x99000000);
+        grid.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { hideMenu(); }
+        });
+        LinearLayout panel = new LinearLayout(this);
+        menuPanel = panel;
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        Browser.applyGlass(panel, Browser.dp(this, 22),
+                Browser.GLASS_FILL1, Browser.GLASS_FILL2, Browser.GLASS_STROKE, Browser.dp(this, 1));
+        int pp = Browser.dp(this, 14);
+        panel.setPadding(pp, pp, pp, pp);
+        final String[] ic = { "\uD83D\uDDD7", "\u2716", "\u2B50",
+                "\uD83D\uDDD1", "\uD83D\uDD58", "\u2B07",
+                "\u2699", "\uD83D\uDD56", "\uD83D\uDD0E" };
+        final String[] lb = { "新建标签", "关闭标签", "收藏",
+                "书签", "历史", "下载", "设置", "无痕", "搜索" };
+        for (int r = 0; r < 3; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 3; c++) {
+                final int gi = r * 3 + c;
+                View t = makeTile(ic[gi], lb[gi]);
+                t.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { menuAction(gi); hideMenu(); }
+                });
+                row.addView(t, tileLp());
+            }
+            panel.addView(row, rowLp());
+        }
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.LEFT);
+        int pm = Browser.dp(this, 8);
+        plp.leftMargin = pm;
+        plp.topMargin = pm;
+        grid.addView(panel, plp);
+        return grid;
+    }
+
+    private void menuAction(int gi) {
+        switch (gi) {
+            case 0: newTab(); break;
+            case 1: closeTab(cur); break;
+            case 2:
+                Tab t = tabs.get(cur);
+                Browser.addBookmark(this, t.title, t.url, System.currentTimeMillis());
+                Toast.makeText(this, "已收藏", Toast.LENGTH_SHORT).show();
+                break;
+            case 3: startActivity(new Intent(this, BookmarksActivity.class)); break;
+            case 4: startActivity(new Intent(this, HistoryActivity.class)); break;
+            case 5: startActivity(new Intent(this, DownloadsActivity.class)); break;
+            case 6: startActivity(new Intent(this, SettingsActivity.class)); break;
+            case 7:
+                boolean nb = !Browser.incognito(this);
+                Browser.setIncognito(this, nb);
+                Toast.makeText(this, nb ? "无痕已开启" : "无痕已关闭", Toast.LENGTH_SHORT).show();
+                break;
+            case 8:
+                engineIdx = (engineIdx + 1) % Browser.ENG_NAMES.length;
+                Browser.setEngine(this, engineIdx);
+                Toast.makeText(this, "搜索引擎：" + Browser.ENG_NAMES[engineIdx], Toast.LENGTH_SHORT).show();
+                break;
+        }
+    }
+
     private void showMenu() {
-        boolean incog = Browser.incognito(this);
-        final String[] items = {
-                "\u21A9\uFE0F 新建标签", "\u2715 关闭标签", "\u2605 收藏当前页",
-                "书签", "历史", "下载", "设置",
-                incog ? "无痕：关" : "无痕：开", "搜索引擎：" + Browser.ENG_NAMES[engineIdx]
-        };
-        new AlertDialog.Builder(this)
-                .setTitle("菜单")
-                .setItems(items, new android.content.DialogInterface.OnClickListener() {
-                    @Override public void onClick(android.content.DialogInterface d, int w) {
-                        switch (w) {
-                            case 0: newTab(); break;
-                            case 1: closeTab(cur); break;
-                            case 2:
-                                Tab t = tabs.get(cur);
-                                Browser.addBookmark(MainActivity.this, t.title, t.url, System.currentTimeMillis());
-                                Toast.makeText(MainActivity.this, "已收藏", Toast.LENGTH_SHORT).show();
-                                break;
-                            case 3: startActivity(new Intent(MainActivity.this, BookmarksActivity.class)); break;
-                            case 4: startActivity(new Intent(MainActivity.this, HistoryActivity.class)); break;
-                            case 5: startActivity(new Intent(MainActivity.this, DownloadsActivity.class)); break;
-                            case 6: startActivity(new Intent(MainActivity.this, SettingsActivity.class)); break;
-                            case 7:
-                                boolean nb = !incog;
-                                Browser.setIncognito(MainActivity.this, nb);
-                                Toast.makeText(MainActivity.this, nb ? "无痕已开启" : "无痕已关闭", Toast.LENGTH_SHORT).show();
-                                break;
-                            case 8:
-                                engineIdx = (engineIdx + 1) % Browser.ENG_NAMES.length;
-                                Browser.setEngine(MainActivity.this, engineIdx);
-                                Toast.makeText(MainActivity.this, "搜索引擎：" + Browser.ENG_NAMES[engineIdx], Toast.LENGTH_SHORT).show();
-                                break;
-                        }
+        if (menuGrid == null || menuGrid.getVisibility() == View.VISIBLE) return;
+        menuGrid.setVisibility(View.VISIBLE);
+        Animation maskIn = new AlphaAnimation(0f, 1f);
+        maskIn.setDuration(140);
+        menuGrid.startAnimation(maskIn);
+        int[] p = new int[2];
+        menuPanel.getLocationOnScreen(p);
+        final int ox = p[0], oy = p[1];
+        int idx = 0;
+        for (int r = 0; r < menuPanel.getChildCount(); r++) {
+            LinearLayout row = (LinearLayout) menuPanel.getChildAt(r);
+            for (int c = 0; c < row.getChildCount(); c++) {
+                final View tile = row.getChildAt(c);
+                int[] tp = new int[2];
+                tile.getLocationOnScreen(tp);
+                final int dx = ox - (tp[0] + tile.getWidth() / 2);
+                final int dy = oy - (tp[1] + tile.getHeight() / 2);
+                tile.setVisibility(View.INVISIBLE);
+                final int delay = idx * 45;
+                menuPanel.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        tile.setVisibility(View.VISIBLE);
+                        AnimationSet st = new AnimationSet(false);
+                        TranslateAnimation tr = new TranslateAnimation(dx, 0, dy, 0);
+                        tr.setDuration(360);
+                        tr.setInterpolator(new DecelerateInterpolator());
+                        ScaleAnimation sc = new ScaleAnimation(0.1f, 1f, 0.16f, 1f,
+                                ScaleAnimation.RELATIVE_TO_SELF, 0.5f,
+                                ScaleAnimation.RELATIVE_TO_SELF, 0.5f);
+                        sc.setDuration(380);
+                        sc.setInterpolator(new OvershootInterpolator(1.6f));
+                        AlphaAnimation al = new AlphaAnimation(0f, 1f);
+                        al.setDuration(260);
+                        st.addAnimation(tr);
+                        st.addAnimation(sc);
+                        st.addAnimation(al);
+                        tile.startAnimation(st);
                     }
-                })
-                .show();
+                }, delay);
+                idx++;
+            }
+        }
+    }
+
+    private void hideMenu() {
+        if (menuGrid == null || menuGrid.getVisibility() != View.VISIBLE) return;
+        int[] p = new int[2];
+        menuPanel.getLocationOnScreen(p);
+        final int ox = p[0], oy = p[1];
+        int n = 0;
+        for (int r = 0; r < menuPanel.getChildCount(); r++)
+            n += ((LinearLayout) menuPanel.getChildAt(r)).getChildCount();
+        int order = 0;
+        for (int r = menuPanel.getChildCount() - 1; r >= 0; r--) {
+            LinearLayout row = (LinearLayout) menuPanel.getChildAt(r);
+            for (int c = row.getChildCount() - 1; c >= 0; c--) {
+                final View tile = row.getChildAt(c);
+                int[] tp = new int[2];
+                tile.getLocationOnScreen(tp);
+                final int dx = ox - (tp[0] + tile.getWidth() / 2);
+                final int dy = oy - (tp[1] + tile.getHeight() / 2);
+                final int delay = order * 28;
+                order++;
+                menuPanel.postDelayed(new Runnable() {
+                    @Override public void run() {
+                        AnimationSet st = new AnimationSet(false);
+                        TranslateAnimation tr = new TranslateAnimation(0, dx, 0, dy);
+                        tr.setDuration(280);
+                        tr.setInterpolator(new AccelerateInterpolator());
+                        ScaleAnimation sc = new ScaleAnimation(1f, 0.1f, 1f, 0.14f,
+                                ScaleAnimation.RELATIVE_TO_SELF, 0.5f,
+                                ScaleAnimation.RELATIVE_TO_SELF, 0.5f);
+                        sc.setDuration(300);
+                        sc.setInterpolator(new AccelerateInterpolator());
+                        AlphaAnimation al = new AlphaAnimation(1f, 0f);
+                        al.setDuration(200);
+                        st.addAnimation(tr);
+                        st.addAnimation(sc);
+                        st.addAnimation(al);
+                        tile.startAnimation(st);
+                        tile.setVisibility(View.INVISIBLE);
+                    }
+                }, delay);
+            }
+        }
+        Animation mo = new AlphaAnimation(1f, 0f);
+        mo.setDuration(260);
+        menuGrid.startAnimation(mo);
+        int total = (n - 1) * 28 + 280;
+        menuGrid.postDelayed(new Runnable() {
+            @Override public void run() { menuGrid.setVisibility(View.GONE); }
+        }, total);
     }
 
     // ---------- 下载 ----------
