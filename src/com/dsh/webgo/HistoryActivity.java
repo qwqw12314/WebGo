@@ -26,14 +26,14 @@ public class HistoryActivity extends Activity {
         super.onCreate(s);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(Browser.backdrop());
+        root.setBackground(Browser.backdrop(this));
         int pad = Browser.dp(this, 8);
         root.setPadding(pad, pad, pad, pad);
 
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
-        Browser.applyGlass(top, Browser.dp(this, 16), Browser.GLASS_FILL1, Browser.GLASS_FILL2,
-                Browser.GLASS_STROKE, Browser.dp(this, 1));
+        Browser.applyGlass(top, Browser.dp(this, 16), Browser.glass1(this), Browser.glass2(this),
+                Browser.stroke(this), Browser.dp(this, 1));
         int p = Browser.dp(this, 8);
         top.setPadding(p, p, p, p);
         Button b = glassButton("\u2190");
@@ -44,7 +44,7 @@ public class HistoryActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView tv = new TextView(this);
         tv.setText("历史");
-        tv.setTextColor(Browser.TEXT);
+        tv.setTextColor(Browser.text(this));
         tv.setTextSize(18f);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -80,11 +80,11 @@ public class HistoryActivity extends Activity {
     private Button glassButton(String text) {
         Button b = new Button(this);
         b.setText(text);
-        b.setTextColor(Browser.TEXT);
+        b.setTextColor(Browser.text(this));
         b.setMinWidth(Browser.dp(this, 44));
         b.setMinHeight(Browser.dp(this, 40));
-        Browser.applyGlass(b, Browser.dp(this, 14), Browser.CHIP_FILL, Browser.CHIP_FILL,
-                Browser.GLASS_STROKE, Browser.dp(this, 1));
+        Browser.applyGlass(b, Browser.dp(this, 14), Browser.chipFill(this), Browser.chipFill(this),
+                Browser.stroke(this), Browser.dp(this, 1));
         return b;
     }
 
@@ -94,7 +94,7 @@ public class HistoryActivity extends Activity {
         if (arr.length() == 0) {
             TextView e = new TextView(this);
             e.setText("暂无历史。");
-            e.setTextColor(Browser.TEXT_DIM);
+            e.setTextColor(Browser.textDim(this));
             e.setPadding(Browser.dp(this, 8), Browser.dp(this, 12), Browser.dp(this, 8), Browser.dp(this, 8));
             list.addView(e);
             return;
@@ -110,8 +110,8 @@ public class HistoryActivity extends Activity {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            Browser.applyGlass(row, Browser.dp(this, 16), Browser.CHIP_FILL, Browser.CHIP_FILL,
-                    Browser.GLASS_STROKE, Browser.dp(this, 1));
+            Browser.applyGlass(row, Browser.dp(this, 16), Browser.chipFill(this), Browser.chipFill(this),
+                    Browser.stroke(this), Browser.dp(this, 1));
             int px = Browser.dp(this, 10);
             row.setPadding(px, px, px, px);
 
@@ -119,13 +119,13 @@ public class HistoryActivity extends Activity {
             tv.setOrientation(LinearLayout.VERTICAL);
             TextView title = new TextView(this);
             title.setText(t);
-            title.setTextColor(Browser.TEXT);
+            title.setTextColor(Browser.text(this));
             title.setTextSize(14f);
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);
             TextView url = new TextView(this);
             url.setText(u + "  ·  " + (ts > 0 ? f.format(new Date(ts)) : ""));
-            url.setTextColor(Browser.TEXT_DIM);
+            url.setTextColor(Browser.textDim(this));
             url.setTextSize(11f);
             url.setSingleLine(true);
             url.setEllipsize(TextUtils.TruncateAt.END);
