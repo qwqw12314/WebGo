@@ -80,12 +80,6 @@ public class Browser {
     public static void setDark(Context c, boolean v) {
         P(c).edit().putInt("darkmode", v ? 1 : 0).commit();
     }
-    public static boolean adv(Context c) {
-        return P(c).getInt("adv", 0) != 0;
-    }
-    public static void setAdv(Context c, boolean v) {
-        P(c).edit().putInt("adv", v ? 1 : 0).commit();
-    }
     public static int bgTop(Context c)  { return isDark(c) ? D_BG_TOP   : L_BG_TOP; }
     public static int bgBot(Context c)  { return isDark(c) ? D_BG_BOT   : L_BG_BOT; }
     public static int text(Context c)   { return isDark(c) ? D_TEXT     : L_TEXT; }
@@ -127,53 +121,128 @@ public class Browser {
         g.setStroke(strokeW, stroke);
         return g;
     }
-    /** 全屏毛玻璃背景：深浅色渐变 + 模糊光斑；进阶模式叠加 RenderScript 真高斯模糊（minSdk30） */
+    /** 全屏液态玻璃背景：真实系统壁纸 + 真·高斯模糊（box blur）＋主题着色；无壁纸回退渐变 */
+    private static BitmapDrawable cachedBackdrop;
+    private static boolean cachedBackdropDark;
     public static Drawable backdrop(Context c) {
-        int W = 720, H = 1560;
+        boolean dark = isDark(c);
+        if (cachedBackdrop != null && cachedBackdropDark == dark) return cachedBackdrop;
+        int W = c.getResources().getDisplayMetrics().widthPixels;
+        int H = c.getResources().getDisplayMetrics().heightPixels;
+        if (W <= 0) W = 720;
+        if (H <= 0) H = 1560;
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(b);
-        Paint bg = new Paint();
-        bg.setShader(new LinearGradient(0, 0, 0, H, bgTop(c), bgBot(c), Shader.TileMode.CLAMP));
-        cv.drawRect(0, 0, W, H, bg);
-        if (isDark(c)) {
-            frostSpot(cv, 0x404a6a, 190, 300, 400);
-            frostSpot(cv, 0x6A9EC0, 560, 540, 440);
-            frostSpot(cv, 0x7FD0D0, 380, 1260, 480);
+        Bitmap wp = wallpaper(c);
+        if (wp != null && wp.getWidth() > 0 && wp.getHeight() > 0) {
+            // 中心覆盖裁剪 + 降采样 + box blur（直接一步，省内存）
+            int bw = Math.max(1, W / 4), bh = Math.max(1, H / 4);
+            float ta = (float) W / H, wa = (float) wp.getWidth() / wp.getHeight();
+            int sw, sh, sx, sy;
+            if (wa > ta) {
+                sh = wp.getHeight();
+                sw = Math.max(1, (int) (sh * ta));
+                sx = (wp.getWidth() - sw) / 2; sy = 0;
+            } else {
+                sw = wp.getWidth();
+                sh = Math.max(1, (int) (sw / ta));
+                sx = 0; sy = (wp.getHeight() - sh) / 2;
+            }
+            float sc = (float) bw / sw;
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setScale(sc, sc);
+            Bitmap small = Bitmap.createBitmap(wp, sx, sy, sw, sh, m, true);
+            Bitmap blurred = blur(small, 14);
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            cv.drawBitmap(blurred, null, new android.graphics.Rect(0, 0, W, H), p);
+            Paint tp = new Paint();
+            tp.setColor(dark ? 0x400e1630 : 0x2affffff);
+            cv.drawRect(0, 0, W, H, tp);
         } else {
-            frostSpot(cv, 0x3a5a9a, 190, 300, 420);
-            frostSpot(cv, 0x3aa0c0, 560, 540, 460);
-            frostSpot(cv, 0x30c0d0d0, 380, 1260, 500);
-        }
-        if (adv(c)) {
-            Bitmap blurred = rsBlur(c, b, 22);
-            if (blurred != null) b = blurred;
+            Paint bg = new Paint();
+            bg.setShader(new LinearGradient(0, 0, 0, H, bgTop(c), bgBot(c), Shader.TileMode.CLAMP));
+            cv.drawRect(0, 0, W, H, bg);
+            frostSpot(cv, dark ? 0x404a6a : 0x3a5a9a, W / 4, H / 5, W / 3);
+            frostSpot(cv, dark ? 0x6A9EC0 : 0x3aa0c0, W * 3 / 4, H / 3, W / 3);
+            frostSpot(cv, dark ? 0x7FD0D0 : 0x30c0d0d0, W / 2, H * 4 / 5, W / 3);
         }
         BitmapDrawable bd = new BitmapDrawable(b);
         bd.setTileModeXY(Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        cachedBackdrop = bd;
+        cachedBackdropDark = dark;
         return bd;
     }
 
-    /** 进阶：RenderScript 真·高斯模糊（minSdk 30；失败则退回原图） */
-    private static Bitmap rsBlur(Context c, Bitmap src, int radius) {
+    /** 取系统壁纸（无需权限）；失败返回 null */
+    private static Bitmap wallpaper(Context c) {
         try {
-            android.renderscript.RenderScript rs =
-                    android.renderscript.RenderScript.create(c.getApplicationContext());
-            android.renderscript.Element el = android.renderscript.Element.U8_4(rs);
-            android.renderscript.Allocation in =
-                    android.renderscript.Allocation.createFromBitmap(rs, src);
-            android.renderscript.Allocation out =
-                    android.renderscript.Allocation.createTyped(rs, in.getType());
-            android.renderscript.ScriptIntrinsicBlur bl =
-                    android.renderscript.ScriptIntrinsicBlur.create(rs, el);
-            bl.setInput(in);
-            bl.setRadius(radius);
-            bl.forEach(out);
-            Bitmap r = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
-            out.copyTo(r);
-            rs.destroy();
-            return r;
+            android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(c);
+            Drawable d = wm.getDrawable();
+            if (d == null) return null;
+            if (d instanceof BitmapDrawable) {
+                Bitmap bm = ((BitmapDrawable) d).getBitmap();
+                if (bm != null && bm.getWidth() > 0 && bm.getHeight() > 0) return bm;
+            }
+            int w = d.getIntrinsicWidth(), h = d.getIntrinsicHeight();
+            if (w <= 0) w = 720;
+            if (h <= 0) h = 1560;
+            Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(bm);
+            d.setBounds(0, 0, w, h);
+            d.draw(cv);
+            return bm;
         } catch (Throwable t) {
             return null;
+        }
+    }
+
+    /** 真·高斯近似：两遍 box blur（纯 Java，minSdk 无关，稳定） */
+    public static Bitmap blur(Bitmap src, int radius) {
+        if (radius < 1) radius = 1;
+        int w = src.getWidth(), h = src.getHeight();
+        int[] px = new int[w * h];
+        src.getPixels(px, 0, w, 0, 0, w, h);
+        boxBlur(px, w, h, radius);
+        Bitmap out = Bitmap.createBitmap(w, h,
+                src.getConfig() != null ? src.getConfig() : Bitmap.Config.ARGB_8888);
+        out.setPixels(px, 0, w, 0, 0, w, h);
+        return out;
+    }
+
+    private static void boxBlur(int[] pix, int w, int h, int radius) {
+        int[] tmp = new int[w * h];
+        int div = radius * 2 + 1;
+        for (int y = 0; y < h; y++) {
+            int r = 0, g = 0, b = 0, a = 0, base = y * w;
+            for (int x = 0; x < w + radius; x++) {
+                int c = pix[base + Math.min(x, w - 1)];
+                r += (c >>> 16) & 255; g += (c >>> 8) & 255; b += c & 255; a += (c >>> 24) & 255;
+                if (x >= div) {
+                    int oc = pix[base + (x - div)];
+                    r -= (oc >>> 16) & 255; g -= (oc >>> 8) & 255; b -= oc & 255; a -= (oc >>> 24) & 255;
+                }
+                if (x >= radius) {
+                    int tgt = x - radius;
+                    tmp[base + tgt] = (Math.min(255, a / div) << 24) | (Math.min(255, r / div) << 16)
+                            | (Math.min(255, g / div) << 8) | Math.min(255, b / div);
+                }
+            }
+        }
+        for (int x = 0; x < w; x++) {
+            int r = 0, g = 0, b = 0, a = 0;
+            for (int y = 0; y < h + radius; y++) {
+                int c = tmp[Math.min(y, h - 1) * w + x];
+                r += (c >>> 16) & 255; g += (c >>> 8) & 255; b += c & 255; a += (c >>> 24) & 255;
+                if (y >= div) {
+                    int oc = tmp[(y - div) * w + x];
+                    r -= (oc >>> 16) & 255; g -= (oc >>> 8) & 255; b -= oc & 255; a -= (oc >>> 24) & 255;
+                }
+                if (y >= radius) {
+                    int tgt = y - radius;
+                    pix[tgt * w + x] = (Math.min(255, a / div) << 24) | (Math.min(255, r / div) << 16)
+                            | (Math.min(255, g / div) << 8) | Math.min(255, b / div);
+                }
+            }
         }
     }
 
