@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private LinearLayout chipRow;
     private ScrollView homeView;
     private EditText homeSearch;
+    private boolean lastDark, lastAdv;
 
     // 常用站点磁贴图标（与 Browser.SITES 顺序对应）
     private static final String[] SITE_ICON = {
@@ -68,13 +69,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle s) {
         super.onCreate(s);
+        lastDark = Browser.isDark(this);
+        lastAdv = Browser.adv(this);
         engineIdx = Browser.engine(this);
         final int pad = Browser.dp(this, 8);
         final int gap = Browser.dp(this, 6);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(Browser.backdrop());
+        root.setBackground(Browser.backdrop(this));
         root.setPadding(pad, pad, pad, 0);
 
         // ---- 标签栏 ----
@@ -91,7 +94,7 @@ public class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         Browser.applyGlass(bar, Browser.dp(this, 18),
-                Browser.GLASS_FILL1, Browser.GLASS_FILL2, Browser.GLASS_STROKE, Browser.dp(this, 1));
+                Browser.glass1(this), Browser.glass2(this), Browser.stroke(this), Browser.dp(this, 1));
         int bp = Browser.dp(this, 8);
         bar.setPadding(bp, bp + gap, bp, bp);
 
@@ -105,8 +108,8 @@ public class MainActivity extends Activity {
         urlBar = new EditText(this);
         urlBar.setSingleLine(true);
         urlBar.setHint("输入网址或搜索词");
-        urlBar.setTextColor(Browser.TEXT);
-        urlBar.setHintTextColor(Browser.TEXT_DIM);
+        urlBar.setTextColor(Browser.text(this));
+        urlBar.setHintTextColor(Browser.textDim(this));
         urlBar.setBackground(null);
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -175,6 +178,12 @@ public class MainActivity extends Activity {
         setIntent(intent);
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (lastDark != Browser.isDark(this) || lastAdv != Browser.adv(this)) recreate();
+    }
+
     // ---------- 起始页（磁贴）----------
     private ScrollView buildHome() {
         ScrollView sv = new ScrollView(this);
@@ -187,11 +196,11 @@ public class MainActivity extends Activity {
         homeSearch = new EditText(this);
         homeSearch.setSingleLine(true);
         homeSearch.setHint("\uD83D\uDD0D  搜索或输入网址");
-        homeSearch.setTextColor(Browser.TEXT);
-        homeSearch.setHintTextColor(Browser.TEXT_DIM);
+        homeSearch.setTextColor(Browser.text(this));
+        homeSearch.setHintTextColor(Browser.textDim(this));
         homeSearch.setTextSize(15f);
         Browser.applyGlass(homeSearch, Browser.dp(this, 18),
-                Browser.GLASS_FILL1, Browser.GLASS_FILL2, Browser.GLASS_STROKE, Browser.dp(this, 1));
+                Browser.glass1(this), Browser.glass2(this), Browser.stroke(this), Browser.dp(this, 1));
         int sp = Browser.dp(this, 14);
         homeSearch.setPadding(sp, sp, sp, sp);
         c.addView(homeSearch, new LinearLayout.LayoutParams(
@@ -268,7 +277,7 @@ public class MainActivity extends Activity {
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
         Browser.applyGlass(t, Browser.dp(this, 16),
-                Browser.CHIP_FILL, Browser.CHIP_FILL, Browser.GLASS_STROKE, Browser.dp(this, 1));
+                Browser.chipFill(this), Browser.chipFill(this), Browser.stroke(this), Browser.dp(this, 1));
         int p = Browser.dp(this, 8);
         t.setPadding(p, p, p, p);
         View topLine = new View(this);
@@ -281,7 +290,7 @@ public class MainActivity extends Activity {
         e.setGravity(Gravity.CENTER);
         TextView lb = new TextView(this);
         lb.setText(label);
-        lb.setTextColor(Browser.TEXT_DIM);
+        lb.setTextColor(Browser.textDim(this));
         lb.setTextSize(11f);
         lb.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams lbp = new LinearLayout.LayoutParams(
@@ -295,7 +304,7 @@ public class MainActivity extends Activity {
     private TextView section(String s) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextColor(Browser.TEXT_DIM);
+        t.setTextColor(Browser.textDim(this));
         t.setTextSize(12f);
         t.setPadding(0, Browser.dp(this, 8), 0, Browser.dp(this, 4));
         return t;
@@ -449,7 +458,7 @@ public class MainActivity extends Activity {
             final int idx = i;
             TextView c = new TextView(this);
             c.setText(chipLabel(i) + "  \u00D7");
-            c.setTextColor(i == cur ? 0xFFFFFFFF : Browser.TEXT_DIM);
+            c.setTextColor(i == cur ? 0xFFFFFFFF : Browser.textDim(this));
             c.setTextSize(13f);
             int px = Browser.dp(this, 10);
             c.setPadding(px, Browser.dp(this, 6), px, Browser.dp(this, 6));
@@ -457,9 +466,9 @@ public class MainActivity extends Activity {
                 @Override public void onClick(View v) { selectTab(idx); }
             });
             Browser.applyGlass(c, Browser.dp(this, 14),
-                    i == cur ? Browser.CHIP_ON : Browser.CHIP_FILL,
-                    i == cur ? Browser.CHIP_ON : Browser.CHIP_FILL,
-                    Browser.GLASS_STROKE, Browser.dp(this, 1));
+                    i == cur ? Browser.chipOn(this) : Browser.chipFill(this),
+                    i == cur ? Browser.chipOn(this) : Browser.chipFill(this),
+                    Browser.stroke(this), Browser.dp(this, 1));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.rightMargin = Browser.dp(this, 6);
@@ -467,7 +476,7 @@ public class MainActivity extends Activity {
         }
         TextView add = new TextView(this);
         add.setText("+");
-        add.setTextColor(Browser.TEXT);
+        add.setTextColor(Browser.text(this));
         add.setTextSize(18f);
         int px = Browser.dp(this, 14);
         add.setPadding(px, px, px, px);
@@ -475,7 +484,7 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { newTab(); }
         });
         Browser.applyGlass(add, Browser.dp(this, 16),
-                Browser.CHIP_FILL, Browser.CHIP_FILL, Browser.GLASS_STROKE, Browser.dp(this, 1));
+                Browser.chipFill(this), Browser.chipFill(this), Browser.stroke(this), Browser.dp(this, 1));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         alp.rightMargin = Browser.dp(this, 4);
@@ -501,11 +510,11 @@ public class MainActivity extends Activity {
     private Button glassButton(String text) {
         Button b = new Button(this);
         b.setText(text);
-        b.setTextColor(Browser.TEXT);
+        b.setTextColor(Browser.text(this));
         b.setMinWidth(Browser.dp(this, 44));
         b.setMinHeight(Browser.dp(this, 40));
         Browser.applyGlass(b, Browser.dp(this, 14),
-                Browser.CHIP_FILL, Browser.CHIP_FILL, Browser.GLASS_STROKE, Browser.dp(this, 1));
+                Browser.chipFill(this), Browser.chipFill(this), Browser.stroke(this), Browser.dp(this, 1));
         return b;
     }
 
@@ -522,7 +531,7 @@ public class MainActivity extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
         Browser.applyGlass(panel, Browser.dp(this, 22),
-                Browser.GLASS_FILL1, Browser.GLASS_FILL2, Browser.GLASS_STROKE, Browser.dp(this, 1));
+                Browser.glass1(this), Browser.glass2(this), Browser.stroke(this), Browser.dp(this, 1));
         int pp = Browser.dp(this, 14);
         panel.setPadding(pp, pp, pp, pp);
         final String[] ic = { "\uD83D\uDDD7", "\u2716", "\u2B50",
