@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
     private LinearLayout chipRow;
     private ScrollView homeView;
     private EditText homeSearch;
-    private boolean lastDark, lastAdv;
+    private boolean lastDark;
 
     // 常用站点磁贴图标（与 Browser.SITES 顺序对应）
     private static final String[] SITE_ICON = {
@@ -70,7 +70,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle s) {
         super.onCreate(s);
         lastDark = Browser.isDark(this);
-        lastAdv = Browser.adv(this);
         engineIdx = Browser.engine(this);
         final int pad = Browser.dp(this, 8);
         final int gap = Browser.dp(this, 6);
@@ -181,7 +180,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (lastDark != Browser.isDark(this) || lastAdv != Browser.adv(this)) recreate();
+        if (lastDark != Browser.isDark(this)) recreate();
     }
 
     // ---------- 起始页（磁贴）----------
