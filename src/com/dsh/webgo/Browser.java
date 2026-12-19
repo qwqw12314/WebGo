@@ -57,6 +57,66 @@ public class Browser {
     public static final int CHIP_FILL   = 0x34222a44;   // 更透
     public static final int CHIP_ON     = 0x664f8cff;
 
+    // ---- 浅色色板 ----
+    static final int L_BG_TOP   = 0xFFF3F6FF;
+    static final int L_BG_BOT   = 0xFFE1E9FB;
+    static final int L_TEXT     = 0xFF182040;
+    static final int L_DIM      = 0x99505a80;
+    static final int L_G1       = 0x4DFFFFFF;
+    static final int L_G2       = 0x26FFFFFF;
+    static final int L_STROKE   = 0x5580A0FF;
+    static final int L_CHIP     = 0x3AFFFFFF;
+    static final int L_CHIP_ON  = 0x444F8CFF;
+    static final int L_ACCENT   = 0xFF3A6FE0;
+    static final int D_BG_TOP   = BG_TOP,   D_BG_BOT = BG_BOTTOM;
+    static final int D_TEXT     = TEXT,     D_DIM    = TEXT_DIM;
+    static final int D_G1       = GLASS_FILL1, D_G2 = GLASS_FILL2;
+    static final int D_STROKE   = GLASS_STROKE, D_CHIP = CHIP_FILL, D_CHIP_ON = CHIP_ON, D_ACCENT = ACCENT;
+
+    // ---- 主题 / 进阶 / 清缓存 ----
+    public static boolean isDark(Context c) {
+        return P(c).getInt("darkmode", 1) != 0;
+    }
+    public static void setDark(Context c, boolean v) {
+        P(c).edit().putInt("darkmode", v ? 1 : 0).commit();
+    }
+    public static boolean adv(Context c) {
+        return P(c).getInt("adv", 0) != 0;
+    }
+    public static void setAdv(Context c, boolean v) {
+        P(c).edit().putInt("adv", v ? 1 : 0).commit();
+    }
+    public static int bgTop(Context c)  { return isDark(c) ? D_BG_TOP   : L_BG_TOP; }
+    public static int bgBot(Context c)  { return isDark(c) ? D_BG_BOT   : L_BG_BOT; }
+    public static int text(Context c)   { return isDark(c) ? D_TEXT     : L_TEXT; }
+    public static int textDim(Context c){ return isDark(c) ? D_DIM      : L_DIM; }
+    public static int glass1(Context c) { return isDark(c) ? D_G1       : L_G1; }
+    public static int glass2(Context c) { return isDark(c) ? D_G2       : L_G2; }
+    public static int stroke(Context c) { return isDark(c) ? D_STROKE   : L_STROKE; }
+    public static int chipFill(Context c){ return isDark(c) ? D_CHIP    : L_CHIP; }
+    public static int chipOn(Context c) { return isDark(c) ? D_CHIP_ON  : L_CHIP_ON; }
+    public static int accent(Context c) { return isDark(c) ? D_ACCENT   : L_ACCENT; }
+
+    /** 清理缓存（递归删缓存目录，含 WebView 缓存文件），返回释放字节数 */
+    public static long clearCache(Context c) {
+        File cd = c.getCacheDir();
+        if (cd == null) return 0;
+        return deleteRec(cd);
+    }
+    private static long deleteRec(File f) {
+        long sz = 0;
+        if (f == null) return 0;
+        if (f.isDirectory()) {
+            File[] ch = f.listFiles();
+            if (ch != null) for (File x : ch) sz += deleteRec(x);
+            f.delete();
+        } else {
+            sz = f.length();
+            f.delete();
+        }
+        return sz;
+    }
+
     /** 液态玻璃面板：圆角 + 半透明渐变 + 高光描边 */
     public static GradientDrawable glass(int corner, int fill1, int fill2, int stroke, int strokeW) {
         GradientDrawable g = new GradientDrawable();
@@ -67,20 +127,54 @@ public class Browser {
         g.setStroke(strokeW, stroke);
         return g;
     }
-    /** 全屏毛玻璃背景：深色渐变 + 模糊光斑（多层圆叠加近似高斯模糊，minSdk8 安全） */
-    public static Drawable backdrop() {
+    /** 全屏毛玻璃背景：深浅色渐变 + 模糊光斑；进阶模式叠加 RenderScript 真高斯模糊（minSdk30） */
+    public static Drawable backdrop(Context c) {
         int W = 720, H = 1560;
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(b);
+        Canvas cv = new Canvas(b);
         Paint bg = new Paint();
-        bg.setShader(new LinearGradient(0, 0, 0, H, BG_TOP, BG_BOTTOM, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, W, H, bg);
-        frostSpot(c, 0x404a6a, 190, 300, 400);
-        frostSpot(c, 0x6A9EC0, 560, 540, 440);
-        frostSpot(c, 0x7FD0D0, 380, 1260, 480);
+        bg.setShader(new LinearGradient(0, 0, 0, H, bgTop(c), bgBot(c), Shader.TileMode.CLAMP));
+        cv.drawRect(0, 0, W, H, bg);
+        if (isDark(c)) {
+            frostSpot(cv, 0x404a6a, 190, 300, 400);
+            frostSpot(cv, 0x6A9EC0, 560, 540, 440);
+            frostSpot(cv, 0x7FD0D0, 380, 1260, 480);
+        } else {
+            frostSpot(cv, 0x3a5a9a, 190, 300, 420);
+            frostSpot(cv, 0x3aa0c0, 560, 540, 460);
+            frostSpot(cv, 0x30c0d0d0, 380, 1260, 500);
+        }
+        if (adv(c)) {
+            Bitmap blurred = rsBlur(c, b, 22);
+            if (blurred != null) b = blurred;
+        }
         BitmapDrawable bd = new BitmapDrawable(b);
         bd.setTileModeXY(Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         return bd;
+    }
+
+    /** 进阶：RenderScript 真·高斯模糊（minSdk 30；失败则退回原图） */
+    private static Bitmap rsBlur(Context c, Bitmap src, int radius) {
+        try {
+            android.renderscript.RenderScript rs =
+                    android.renderscript.RenderScript.create(c.getApplicationContext());
+            android.renderscript.Element el = android.renderscript.Element.U8_4(rs);
+            android.renderscript.Allocation in =
+                    android.renderscript.Allocation.createFromBitmap(rs, src);
+            android.renderscript.Allocation out =
+                    android.renderscript.Allocation.createTyped(rs, in.getType());
+            android.renderscript.ScriptIntrinsicBlur bl =
+                    android.renderscript.ScriptIntrinsicBlur.create(rs, el);
+            bl.setInput(in);
+            bl.setRadius(radius);
+            bl.forEach(out);
+            Bitmap r = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
+            out.copyTo(r);
+            rs.destroy();
+            return r;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /** 模糊光斑：28 层低 alpha 圆叠加（中心实、边缘虚，近似高斯模糊） */
