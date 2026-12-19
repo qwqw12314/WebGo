@@ -18,7 +18,7 @@ $Q $BT/aapt2 compile --dir "$ROOT/res" -o "$OUT/res.zip"
 $Q $BT/aapt2 link \
   -o "$OUT/base.apk" -I "$AJAR" \
   --manifest "$ROOT/AndroidManifest.xml" \
-  --min-sdk-version 8 --target-sdk-version 34 \
+  --min-sdk-version 29 --target-sdk-version 34 \
   "$OUT/res.zip" 2>&1 | tail -3
 
 echo "[2/6] javac：编译 MainActivity -> class"
@@ -28,7 +28,7 @@ javac -source 8 -target 8 \
   -d "$OUT/classes" $(find "$ROOT/src" -name '*.java')
 
 echo "[3/6] d8：dex"
-$BT/d8 --lib "$AJAR" --min-api 8 \
+$BT/d8 --lib "$AJAR" --min-api 29 \
   $(find "$OUT/classes" -name '*.class') --output "$OUT/dex"
 
 echo "[4/6] 打包 classes.dex 进 base.apk"
