@@ -156,19 +156,6 @@ public class SettingsActivity extends Activity {
         });
         apCard.addView(dark, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        final CheckBox advCb = new CheckBox(this);
-        advCb.setText(Browser.adv(this) ? "进阶毛玻璃（真·高斯模糊，已开启）" : "进阶毛玻璃（已关闭）");
-        advCb.setTextColor(Browser.text(this));
-        advCb.setChecked(Browser.adv(this));
-        advCb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton cb, boolean ck) {
-                Browser.setAdv(SettingsActivity.this, ck);
-                advCb.setText(ck ? "进阶毛玻璃（真·高斯模糊，已开启）" : "进阶毛玻璃（已关闭）");
-                recreate();
-            }
-        });
-        apCard.addView(advCb, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // 清除数据
         LinearLayout clrCard = cardBlock(body);
